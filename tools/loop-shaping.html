@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>One plant, three tools</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎚️</text></svg>">
+<style>
+:root {
+  color-scheme: light;
+  --ink:   #1d1d1f;
+  --ink-2: #6e6e73;
+  --ink-3: #a1a1a6;
+  --line:  #e0e3e8;
+  --bg:    #f6f7f9;
+  --card:  #ffffff;
+
+  /* the worksheet's colours */
+  --loop:  #2f7fd0;   /* L(jω), blue */
+  --ghost: #b9bec6;   /* the previous stage, grey */
+  --cross: #1fa64a;   /* crossover, green */
+  --wall:  #e0262b;   /* obstacles and the −180° line, red */
+  --ctrl:  #d4561f;   /* C(s) on its own */
+  --good:  #1d9a5b;
+  --bad:   #d4231a;
+  --risky: #e08a00;
+  --blue:  #0a84ff;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+          "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0; min-height: 100vh;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font); font-size: 16px; letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none; user-select: none;
+}
+
+.wrap { max-width: 1260px; margin: 0 auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 12px; }
+:focus-visible { outline: 2.5px solid var(--blue); outline-offset: 2px; border-radius: 10px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: clamp(18px, 2.1vw, 25px); font-weight: 650; letter-spacing: -0.025em; }
+.top .back { font-size: 14px; color: var(--blue); text-decoration: none; }
+.top .back:hover { text-decoration: underline; }
+.sub { margin: -6px 0 0; color: var(--ink-2); font-size: 15px; }
+
+.card {
+  background: var(--card); border-radius: 20px; padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 12px 30px -18px rgba(16,24,40,.25);
+}
+.card h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.right { display: grid; gap: 12px; }
+
+canvas { display: block; width: 100%; height: auto; }
+
+.ctrl { font-family: var(--mono); font-size: clamp(14px, 1.5vw, 17px); font-weight: 650; padding: 10px 12px; border-radius: 12px; background: #f6f7f9; line-height: 1.5; }
+.ctrl .lead { color: #c0392b; } .ctrl .lag { color: #2f7fd0; }
+.stage-note { margin: 10px 0 0; font-size: 14.5px; color: var(--ink-2); }
+
+.score { display: grid; gap: 6px; }
+.score .row { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: #f6f7f9; font-size: 14.5px; }
+.score .ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 14px; font-weight: 800; background: var(--tone, var(--ink-3)); }
+.score .v { font-family: var(--mono); font-weight: 650; font-size: 14px; color: var(--tone, var(--ink)); }
+.score .ok { --tone: var(--good); } .score .no { --tone: var(--bad); } .score .meh { --tone: var(--risky); }
+
+.say {
+  min-height: 34px; margin: 2px 0;
+  font-size: clamp(16px, 2vw, 21px); font-weight: 550; letter-spacing: -0.02em;
+  text-align: center;
+}
+.say .dim { color: var(--ink-3); }
+
+.controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; }
+button {
+  font: inherit; font-size: 15px; font-weight: 600;
+  padding: 10px 16px; border: 0; border-radius: 999px;
+  background: var(--card); color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: background .15s;
+}
+button:hover { background: #f0f2f5; }
+button.primary { background: var(--blue); color: #fff; box-shadow: none; min-width: 130px; }
+button.primary:hover { background: #0070e0; }
+button[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
+button.side[aria-pressed="true"] { background: var(--bad); }
+kbd { font: inherit; font-size: 11px; font-weight: 700; opacity: .55; margin-left: 7px; letter-spacing: .04em; }
+.sep { width: 1px; height: 26px; background: var(--line); margin: 0 2px; }
+
+details.sheet { background: var(--card); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); padding: 12px 16px; font-size: 14.5px; }
+details.sheet summary { cursor: pointer; font-weight: 650; }
+details.sheet ol { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 10px; color: var(--ink-2); }
+details.sheet b { color: var(--ink); }
+details.sheet .line { color: var(--ink); font-style: italic; }
+
+@media (max-width: 980px) {
+  .grid { grid-template-columns: 1fr; }
+  kbd { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="top">
+    <h1>One plant, three tools</h1>
+    <a class="back" href="../">← back to the room</a>
+  </div>
+  <p class="sub">The last example on the sheet: P(s) = 1/(s + 1)³ on the Bode obstacle course. Steer L = C·P through it with a gain, a lead and a lag — and watch the Bode plots simply add up.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Bode plot of L(jω) = C(jω)·P(jω)</h2>
+      <canvas id="bode" width="1100" height="900"></canvas>
+    </section>
+
+    <div class="right">
+      <section class="card">
+        <h2>The controller</h2>
+        <div class="ctrl" id="ctrl">C(s) = 4</div>
+        <p class="stage-note" id="note"></p>
+      </section>
+
+      <section class="card">
+        <h2>Through the course?</h2>
+        <div class="score">
+          <div class="row" id="sLow"><span class="ic"></span><span>Tracking: |L| ≥ 26 dB below 0.01 rad/s</span><span class="v"></span></div>
+          <div class="row" id="sHigh"><span class="ic"></span><span>Noise: |L| ≤ −20 dB above 10 rad/s</span><span class="v"></span></div>
+          <div class="row" id="sPM"><span class="ic"></span><span>Phase margin at the crossover</span><span class="v"></span></div>
+          <div class="row" id="sSS"><span class="ic"></span><span>Where a unit step ends up</span><span class="v"></span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Closed-loop step response</h2>
+        <canvas id="step" width="900" height="460"></canvas>
+      </section>
+    </div>
+  </div>
+
+  <p class="say" id="say"></p>
+
+  <div class="controls">
+    <button class="primary" id="btnGo" type="button">Next tool<kbd>SPACE</kbd></button>
+    <span class="sep"></span>
+    <button type="button" data-st="0">C = 4<kbd>1</kbd></button>
+    <button type="button" class="side" data-st="3">Just more gain: K = 40<kbd>2</kbd></button>
+    <button type="button" data-st="1">+ lead<kbd>3</kbd></button>
+    <button type="button" data-st="2">+ lag<kbd>4</kbd></button>
+    <span class="sep"></span>
+    <button id="btnC" type="button" aria-pressed="false">Show C(s) on its own<kbd>C</kbd></button>
+  </div>
+
+  <details class="sheet">
+    <summary>How to run this</summary>
+    <ol>
+      <li><b>C = 4 (1).</b> Stable, but the crossover sits close to −180°: only 27° of phase margin, so the step rings.
+        And the low-frequency gain is just 12 dB — the step ends at 0.8 and misses the tracking obstacle.</li>
+      <li><b>Just more gain? (2)</b> The idea from page 9: K = 40 lifts the whole magnitude plot and clears the tracking obstacle…
+        but the crossover slides right, to where the phase is already past −180°. Unstable.
+        <div class="line">"A gain can only move the magnitude. We need something that changes the phase."</div></li>
+      <li><b>+ lead (3).</b> Watch the lead's pole slide away from its zero: phase bump right at the crossover, 51° of margin,
+        the ringing is gone. The low frequencies don't move — still 0.8.</li>
+      <li><b>+ lag (4).</b> Now the lag's pole slides away below its zero: ×10 at low frequency only. The tracking obstacle
+        is cleared, the step ends at 0.98, and the crossover barely moves. The price: a small phase dip, 51° → 45°.</li>
+      <li><b>Show C(s) on its own (C).</b> The dashed curve is the controller alone. The blue curve is the grey plant curve
+        plus the dashed one — multiplying became adding.</li>
+    </ol>
+    <p style="margin:14px 0 0; color: var(--ink-2)">
+      Lead (s/1 + 1)/(s/10 + 1), lag 10·(s/0.2 + 1)/(s/0.02 + 1), as on the sheet. The step responses are simulated live.
+      Keys: <b>space</b> next tool · <b>1–4</b> stages · <b>C</b> controller alone · <b>F</b> fullscreen.
+    </p>
+  </details>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var LEAD_A = 1, LAG_A = 0.2;
+  var LOW = { w: 0.01, db: 26 }, HIGH = { w: 10, db: -20 };
+
+  /* A stage is K, the lead's pole b (b = 1 means the lead is switched off: its pole sits on its zero),
+     and the lag's pole b (b = 0.2 means off). Morphing these logarithmically moves a real controller
+     smoothly from one stage to the next. */
+  var STAGES = [
+    { K: 4,  lead: 1,  lag: 0.2,  name: "C = 4" },
+    { K: 4,  lead: 10, lag: 0.2,  name: "+ lead" },
+    { K: 4,  lead: 10, lag: 0.02, name: "+ lag" },
+    { K: 40, lead: 1,  lag: 0.2,  name: "K = 40" }
+  ];
+  var ORDER = [0, 3, 1, 2];
+
+  var cur = { K: 4, lead: 1, lag: 0.2 }, from = null, to = null, mt = 1, ghost = null;
+  var stage = 0, showC = false;
+
+  /* ---------------- the loop, analytically ---------------- */
+
+  function parts(p, w) {
+    // magnitude in dB and phase in degrees of each factor, so the phase stays unwrapped
+    var plantDb = -30 * Math.log10(1 + w * w), plantPh = -3 * Math.atan(w);
+    var leadDb = 10 * Math.log10(1 + (w / LEAD_A) * (w / LEAD_A)) - 10 * Math.log10(1 + (w / p.lead) * (w / p.lead));
+    var leadPh = Math.atan(w / LEAD_A) - Math.atan(w / p.lead);
+    var lagG = LAG_A / p.lag;
+    var lagDb = 20 * Math.log10(lagG) + 10 * Math.log10(1 + (w / LAG_A) * (w / LAG_A)) - 10 * Math.log10(1 + (w / p.lag) * (w / p.lag));
+    var lagPh = Math.atan(w / LAG_A) - Math.atan(w / p.lag);
+    var cDb = 20 * Math.log10(p.K) + leadDb + lagDb, cPh = leadPh + lagPh;
+    return { db: cDb + plantDb, ph: (cPh + plantPh) * 180 / Math.PI, cDb: cDb, cPh: cPh * 180 / Math.PI, pDb: plantDb, pPh: plantPh * 180 / Math.PI };
+  }
+
+  function analyse(p) {
+    var N = 1500, lo = -3, hi = 2, out = { wc: null, pm: null, w180: null, low: Infinity, high: -Infinity };
+    var prev = null;
+    for (var i = 0; i <= N; i++) {
+      var l = lo + (hi - lo) * i / N, w = Math.pow(10, l), q = parts(p, w);
+      if (w <= LOW.w) out.low = Math.min(out.low, q.db);
+      if (w >= HIGH.w) out.high = Math.max(out.high, q.db);
+      if (prev) {
+        if (out.wc === null && prev.q.db >= 0 && q.db < 0) {
+          var a = prev.l, b = l;                       // bisect for |L| = 1
+          for (var k = 0; k < 40; k++) { var m = (a + b) / 2; if (parts(p, Math.pow(10, m)).db >= 0) a = m; else b = m; }
+          out.wc = Math.pow(10, (a + b) / 2); out.pm = 180 + parts(p, out.wc).ph;
+        }
+        if (out.w180 === null && prev.q.ph > -180 && q.ph <= -180) out.w180 = w;
+      }
+      prev = { l: l, q: q };
+    }
+    out.L0 = p.K * (LAG_A / p.lag);
+    return out;
+  }
+
+  /* ---------------- the step response, simulated ----------------
+     e = 1 − y → K → lead → lag → 1/(s+1) three times → y */
+
+  function simulate(p) {
+    var T = 25, h = 0.005, n = Math.round(T / h), ys = new Float32Array(Math.floor(n / 4) + 1);
+    var gL = p.lead / LEAD_A;                         // the lead written as gL·(s + a)/(s + b)
+    function f(x) {
+      var e = 1 - x[4];
+      var v1 = p.K * e;
+      var v2 = gL * (v1 + (LEAD_A - p.lead) * x[0]);
+      var v3 = v2 + (LAG_A - p.lag) * x[1];
+      return [-p.lead * x[0] + v1, -p.lag * x[1] + v2, -x[2] + v3, -x[3] + x[2], -x[4] + x[3]];
+    }
+    var x = [0, 0, 0, 0, 0], j = 0, blown = false;
+    for (var i = 0; i <= n; i++) {
+      if (i % 4 === 0) ys[j++] = x[4];
+      if (blown) continue;
+      var k1 = f(x), a = [], b = [], c = [];
+      for (var q = 0; q < 5; q++) a[q] = x[q] + k1[q] * h / 2;
+      var k2 = f(a); for (q = 0; q < 5; q++) b[q] = x[q] + k2[q] * h / 2;
+      var k3 = f(b); for (q = 0; q < 5; q++) c[q] = x[q] + k3[q] * h;
+      var k4 = f(c);
+      for (q = 0; q < 5; q++) x[q] += h / 6 * (k1[q] + 2 * k2[q] + 2 * k3[q] + k4[q]);
+      if (Math.abs(x[4]) > 50) blown = true;
+    }
+    return { y: ys, dt: h * 4 };
+  }
+
+  /* ---------------- drawing ---------------- */
+
+  var FONT = getComputedStyle(document.documentElement).getPropertyValue("--font");
+  function col(n) { return getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim(); }
+  function minus(v) { return String(v).replace("-", "−"); }
+
+  var hatch = (function () {
+    var c = document.createElement("canvas"); c.width = c.height = 14;
+    var x = c.getContext("2d");
+    x.fillStyle = "rgba(224,38,43,.07)"; x.fillRect(0, 0, 14, 14);
+    x.strokeStyle = "rgba(224,38,43,.45)"; x.lineWidth = 1.6;
+    x.beginPath(); x.moveTo(0, 14); x.lineTo(14, 0); x.moveTo(-4, 4); x.lineTo(4, -4); x.moveTo(10, 18); x.lineTo(18, 10); x.stroke();
+    return c;
+  })();
+
+  var bc = $("bode"), BW = bc.width, BH = bc.height;
+  var padL = 108, padR = 22;
+  var MAG = { top: 20, bot: 470, hi: 60, lo: -60 }, PHS = { top: 520, bot: 820, hi: 0, lo: -270 };
+  var LMIN = -3, LMAX = 2;
+  var BX = function (l) { return padL + (l - LMIN) / (LMAX - LMIN) * (BW - padL - padR); };
+  var YM = function (v) { return MAG.top + (MAG.hi - Math.max(MAG.lo - 8, Math.min(MAG.hi + 8, v))) / (MAG.hi - MAG.lo) * (MAG.bot - MAG.top); };
+  var YP = function (v) { return PHS.top + (PHS.hi - Math.max(PHS.lo - 10, Math.min(PHS.hi + 10, v))) / (PHS.hi - PHS.lo) * (PHS.bot - PHS.top); };
+
+  function frame(ctx, box, Yf, ticks, title) {
+    ctx.fillStyle = "#fbfbfc"; ctx.fillRect(padL, box.top, BW - padL - padR, box.bot - box.top);
+    ctx.strokeStyle = "#eceef2"; ctx.lineWidth = 1;
+    for (var d = LMIN; d < LMAX; d++) for (var k = 2; k <= 9; k++) {
+      var x = BX(d + Math.log10(k)); ctx.beginPath(); ctx.moveTo(x, box.top); ctx.lineTo(x, box.bot); ctx.stroke();
+    }
+    ctx.strokeStyle = "#d9dce1"; ctx.lineWidth = 1.6;
+    for (var e = LMIN; e <= LMAX; e++) { ctx.beginPath(); ctx.moveTo(BX(e), box.top); ctx.lineTo(BX(e), box.bot); ctx.stroke(); }
+    ctx.fillStyle = "#8e8e93"; ctx.font = "600 22px " + FONT; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ticks.forEach(function (v) {
+      ctx.beginPath(); ctx.moveTo(padL, Yf(v)); ctx.lineTo(BW - padR, Yf(v)); ctx.stroke();
+      ctx.fillText(minus(v), padL - 12, Yf(v));
+    });
+    ctx.save(); ctx.translate(26, (box.top + box.bot) / 2); ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center"; ctx.fillStyle = "#6e6e73"; ctx.fillText(title, 0, 0); ctx.restore();
+  }
+
+  function curve(ctx, p, key, Yf, colour, width, dash) {
+    ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (var i = 0; i <= 500; i++) {
+      var l = LMIN + (LMAX - LMIN) * i / 500, q = parts(p, Math.pow(10, l));
+      if (!i) ctx.moveTo(BX(l), Yf(q[key])); else ctx.lineTo(BX(l), Yf(q[key]));
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  function drawBode(an) {
+    var ctx = bc.getContext("2d");
+    ctx.clearRect(0, 0, BW, BH);
+    frame(ctx, MAG, YM, [60, 40, 20, 0, -20, -40, -60], "magnitude [dB]");
+    frame(ctx, PHS, YP, [0, -90, -180, -270], "phase [deg]");
+    ctx.fillStyle = "#8e8e93"; ctx.font = "600 22px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (var e = LMIN; e <= LMAX; e++) ctx.fillText("10" + ["⁻³", "⁻²", "⁻¹", "⁰", "¹", "²"][e + 3], BX(e), PHS.bot + 10);
+    ctx.fillText("ω [rad/s]", (padL + BW - padR) / 2, PHS.bot + 42);
+
+    // the obstacles
+    var pat = ctx.createPattern(hatch, "repeat");
+    var lowBox = [BX(LMIN), YM(LOW.db), BX(Math.log10(LOW.w)) - BX(LMIN), YM(MAG.lo) - YM(LOW.db)];
+    var highBox = [BX(Math.log10(HIGH.w)), YM(MAG.hi), BX(LMAX) - BX(Math.log10(HIGH.w)), YM(HIGH.db) - YM(MAG.hi)];
+    [[lowBox, an.low >= LOW.db], [highBox, an.high <= HIGH.db]].forEach(function (o) {
+      var b = o[0];
+      ctx.fillStyle = pat; ctx.fillRect(b[0], b[1], b[2], b[3]);
+      ctx.strokeStyle = col("wall"); ctx.lineWidth = 3; ctx.strokeRect(b[0], b[1], b[2], b[3]);
+      ctx.fillStyle = o[1] ? col("good") : col("bad");
+      ctx.beginPath(); ctx.arc(b[0] + b[2] / 2, b[1] + b[3] / 2, 22, 0, 7); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "800 24px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(o[1] ? "✓" : "✗", b[0] + b[2] / 2, b[1] + b[3] / 2 + 1);
+    });
+    ctx.fillStyle = col("wall"); ctx.font = "700 19px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+    ctx.fillText("too little gain:", lowBox[0] + 8, lowBox[1] - 30); ctx.fillText("command not followed", lowBox[0] + 8, lowBox[1] - 8);
+    ctx.textAlign = "right"; ctx.textBaseline = "top";
+    ctx.fillText("noise goes through", highBox[0] + highBox[2] - 8, highBox[1] + highBox[3] + 8);
+
+    // 0 dB and −180°
+    ctx.strokeStyle = "#1d1d1f"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(padL, YM(0)); ctx.lineTo(BW - padR, YM(0)); ctx.stroke();
+    ctx.strokeStyle = col("wall"); ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(padL, YP(-180)); ctx.lineTo(BW - padR, YP(-180)); ctx.stroke();
+
+    ctx.save(); ctx.beginPath(); ctx.rect(padL, MAG.top, BW - padL - padR, PHS.bot - MAG.top); ctx.clip();
+    if (ghost) { curve(ctx, ghost, "db", YM, col("ghost"), 5); curve(ctx, ghost, "ph", YP, col("ghost"), 5); }
+    if (showC) {
+      curve(ctx, cur, "cDb", YM, col("ctrl"), 3.5, [12, 9]); curve(ctx, cur, "cPh", YP, col("ctrl"), 3.5, [12, 9]);
+      curve(ctx, cur, "pDb", YM, "rgba(29,29,31,.35)", 3, [4, 7]); curve(ctx, cur, "pPh", YP, "rgba(29,29,31,.35)", 3, [4, 7]);
+    }
+    curve(ctx, cur, "db", YM, col("loop"), 6); curve(ctx, cur, "ph", YP, col("loop"), 6);
+    ctx.restore();
+
+    // the crossover, and the phase margin under it
+    if (an.wc) {
+      var x = BX(Math.log10(an.wc)), ph = parts(cur, an.wc).ph, ok = an.pm > 0;
+      var c = an.pm >= 30 ? col("cross") : an.pm > 0 ? col("risky") : col("bad");
+      ctx.strokeStyle = c; ctx.lineWidth = 2.5; ctx.setLineDash([8, 7]);
+      ctx.beginPath(); ctx.moveTo(x, YM(0)); ctx.lineTo(x, YP(ph)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, YM(0), 11, 0, 7); ctx.fill();
+      ctx.fillStyle = "#1d1d1f"; ctx.font = "700 20px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText("crossover ω = " + an.wc.toFixed(2), x + 14, YM(0) - 10);
+      // the margin itself: from −180° up (or down) to the phase
+      ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(x, YP(-180)); ctx.lineTo(x, YP(ph)); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, YP(ph), 10, 0, 7); ctx.fill();
+      ctx.font = "700 22px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText("phase margin " + minus(an.pm.toFixed(0)) + "°" + (ok ? "" : ": unstable"), x + 16, (YP(-180) + YP(ph)) / 2);
+    }
+  }
+
+  var sc = $("step"), SW = sc.width, SH = sc.height;
+  var simCur = null, simGhost = null;
+
+  function drawStep() {
+    var ctx = sc.getContext("2d");
+    ctx.clearRect(0, 0, SW, SH);
+    var padL2 = 64, padR2 = 16, top = 14, bot = SH - 50, LO = -0.3, HI = 1.7;
+    var X = function (t) { return padL2 + t / 25 * (SW - padL2 - padR2); };
+    var Y = function (v) { return top + (HI - v) / (HI - LO) * (bot - top); };
+    ctx.strokeStyle = "#edeff3"; ctx.lineWidth = 2; ctx.fillStyle = "#8e8e93"; ctx.font = "600 20px " + FONT;
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    [0, 1].forEach(function (v) { ctx.beginPath(); ctx.moveTo(padL2, Y(v)); ctx.lineTo(SW - padR2, Y(v)); ctx.stroke(); ctx.fillText(String(v), padL2 - 10, Y(v)); });
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    [0, 10, 20].forEach(function (t) { ctx.fillText(t + " s", X(t), bot + 10); });
+    ctx.strokeStyle = "rgba(142,68,173,.6)"; ctx.setLineDash([9, 8]);
+    ctx.beginPath(); ctx.moveTo(padL2, Y(1)); ctx.lineTo(SW - padR2, Y(1)); ctx.stroke(); ctx.setLineDash([]);
+
+    function trace(sim, colour, width) {
+      if (!sim) return false;
+      ctx.save(); ctx.beginPath(); ctx.rect(padL2, top, SW - padL2 - padR2, bot - top); ctx.clip();
+      ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.lineJoin = "round"; ctx.beginPath();
+      var out = false;
+      for (var i = 0; i < sim.y.length; i++) {
+        var v = sim.y[i]; if (v > HI + 0.2 || v < LO - 0.2) out = true;
+        var yy = Y(Math.max(LO - 0.3, Math.min(HI + 0.3, v)));
+        if (!i) ctx.moveTo(X(i * sim.dt), yy); else ctx.lineTo(X(i * sim.dt), yy);
+      }
+      ctx.stroke(); ctx.restore();
+      return out;
+    }
+    trace(simGhost, col("ghost"), 4);
+    if (trace(simCur, col("loop"), 5)) {
+      ctx.fillStyle = col("bad"); ctx.font = "700 22px " + FONT; ctx.textAlign = "right"; ctx.textBaseline = "top";
+      ctx.fillText("grows without bound: unstable", SW - padR2 - 8, top + 6);
+    }
+  }
+
+  /* ---------------- text ---------------- */
+
+  function fmtC(p) {
+    var s = "C(s) = " + (p.K < 10 ? p.K.toFixed(p.K % 1 ? 1 : 0) : p.K.toFixed(0));
+    if (p.lead > 1.02) s += ' · <span class="lead">(s/1 + 1)/(s/' + p.lead.toFixed(p.lead < 9.95 ? 1 : 0) + " + 1)</span>";
+    if (p.lag < 0.198) s += ' · <span class="lag">' + (LAG_A / p.lag).toFixed(1).replace(".0", "") + "·(s/0.2 + 1)/(s/" + p.lag.toFixed(p.lag < 0.0995 ? 3 : 2) + " + 1)</span>";
+    return s;
+  }
+
+  var NOTES = [
+    "Just a proportional gain. It shifts the magnitude plot up or down; the phase stays the plant's.",
+    "A lead: its zero at 1 and its pole at 10 lift the phase around √(1·10) ≈ 3 rad/s — right where the crossover is.",
+    "A lag: zero at 0.2, pole at 0.02, times a/b = 10. Ten times more gain below 0.02 rad/s, nothing changes above 0.2.",
+    "The page 9 idea: raise the gain until the tracking obstacle is cleared. Ten times C = 4."
+  ];
+  var SAY = [
+    "C = 4: stable, but only 27° of phase margin — it rings. <span class='dim'>And the low frequencies are too low: the step ends at 0.8.</span>",
+    "The lead buys phase right at the crossover: <b style='color:var(--good)'>51° of margin, no more ringing.</b> <span class='dim'>Low frequencies untouched — still 0.8.</span>",
+    "The lag buys ×10 at low frequency only: <b style='color:var(--good)'>tracking obstacle cleared, the step ends at 0.98.</b> <span class='dim'>Price: a small phase dip, 51° → 45°.</span>",
+    "Just more gain? The tracking obstacle is cleared… <span class='dim'>but the crossover slides to where the phase is past −180°.</span> <b style='color:var(--bad)'>Unstable.</b>"
+  ];
+
+  function row(id, cls, val) { $(id).className = "row " + cls; $(id).querySelector(".ic").textContent = cls === "ok" ? "✓" : cls === "no" ? "✗" : "!"; $(id).querySelector(".v").textContent = val; }
+
+  function paint(an) {
+    $("ctrl").innerHTML = fmtC(cur);
+    $("note").textContent = NOTES[stage];
+    row("sLow", an.low >= LOW.db ? "ok" : "no", "min " + minus(an.low.toFixed(0)) + " dB");
+    row("sHigh", an.high <= HIGH.db ? "ok" : "no", "max " + minus(an.high.toFixed(0)) + " dB");
+    if (an.pm === null) row("sPM", "no", "—");
+    else row("sPM", an.pm >= 30 ? "ok" : an.pm > 0 ? "meh" : "no", minus(an.pm.toFixed(0)) + "°" + (an.pm <= 0 ? " unstable" : an.pm < 30 ? " risky" : ""));
+    var yss = an.L0 / (1 + an.L0);
+    row("sSS", an.pm !== null && an.pm <= 0 ? "no" : yss >= 0.95 ? "ok" : "no", an.pm !== null && an.pm <= 0 ? "never settles" : yss.toFixed(2) + " (error " + ((1 - yss) * 100).toFixed(0) + "%)");
+    Array.prototype.forEach.call(document.querySelectorAll("button[data-st]"), function (b) {
+      b.setAttribute("aria-pressed", String(+b.dataset.st === stage));
+    });
+    $("btnC").setAttribute("aria-pressed", String(showC));
+    var next = ORDER.indexOf(stage) + 1;
+    $("btnGo").innerHTML = (next >= ORDER.length ? "Start over" : "Next: " + STAGES[ORDER[next]].name) + "<kbd>SPACE</kbd>";
+  }
+
+  /* ---------------- moving between stages ---------------- */
+
+  function goStage(s) {
+    if (s === stage && mt >= 1) return;
+    ghost = { K: cur.K, lead: cur.lead, lag: cur.lag };
+    simGhost = simulate(ghost);
+    from = { K: cur.K, lead: cur.lead, lag: cur.lag }; to = STAGES[s]; mt = 0; stage = s;
+    $("say").innerHTML = SAY[s];
+  }
+
+  function lerpLog(a, b, k) { return Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * k); }
+
+  $("btnGo").addEventListener("click", function () {
+    var next = ORDER.indexOf(stage) + 1;
+    goStage(ORDER[next >= ORDER.length ? 0 : next]);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("button[data-st]"), function (b) {
+    b.addEventListener("click", function () { goStage(+b.dataset.st); });
+  });
+  $("btnC").addEventListener("click", function () { showC = !showC; dirty = true; });
+
+  document.addEventListener("keydown", function (e) {
+    var k = e.key.toLowerCase();
+    if (k === " " || e.code === "Space") { e.preventDefault(); $("btnGo").click(); }
+    else if (k === "1") goStage(0);
+    else if (k === "2") goStage(3);
+    else if (k === "3") goStage(1);
+    else if (k === "4") goStage(2);
+    else if (k === "c") $("btnC").click();
+    else if (k === "f") {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+    }
+  });
+
+  /* ---------------- the loop ---------------- */
+
+  var dirty = true, last = null, lastRAF = 0, an = null;
+  function advance(now) {
+    if (last === null) last = now;
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (mt < 1) {
+      mt = Math.min(1, mt + dt / 1.8);
+      var k = mt < 0.5 ? 2 * mt * mt : 1 - Math.pow(-2 * mt + 2, 2) / 2;     // ease in and out
+      cur = { K: lerpLog(from.K, to.K, k), lead: lerpLog(from.lead, to.lead, k), lag: lerpLog(from.lag, to.lag, k) };
+      dirty = true;
+    }
+    if (dirty) {
+      an = analyse(cur); simCur = simulate(cur);
+      paint(an); drawBode(an); drawStep();
+      dirty = false;
+    }
+  }
+  function tick(ts) { requestAnimationFrame(tick); lastRAF = performance.now(); advance(ts); }
+  requestAnimationFrame(tick);
+  setInterval(function () { var n = performance.now(); if (n - lastRAF > 300) advance(n); }, 60);
+  document.addEventListener("visibilitychange", function () { last = null; });
+
+  $("say").innerHTML = SAY[0] + " <span class='dim'>Press space for the next tool.</span>";
+  advance(performance.now());
+})();
+</script>
+</body>
+</html>

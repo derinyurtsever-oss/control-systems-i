@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>Lecture 11 recap — Loop Shaping</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📝</text></svg>">
+<link rel="stylesheet" href="recap.css">
+</head>
+<body>
+<div class="wrap">
+
+  <a class="back" href="./">← All recaps</a>
+
+  <p class="eyebrow">Lecture 11 · 25 November</p>
+  <h1>Loop shaping and its limits</h1>
+  <p class="robot"><span>✨</span><span>AI-generated recap — check anything important against the slides</span></p>
+
+  <p class="lede">
+    Last week gave us the Bode obstacle course. This lecture is about actually getting through it:
+    pick a controller C(s) so that L = C·P clears every obstacle. Because the Bode plots of a product
+    simply add, you can build C(s) out of a few standard pieces, one at a time. Then it ends with what
+    no controller can ever fix.
+  </p>
+
+  <div class="card">
+    <h2>The course, once more</h2>
+    <ul>
+      <li><b>Low frequencies</b>: commands and disturbances. |S| = 1/|1 + L| must be small, so |L| has to stay <b>above</b> a low-frequency obstacle.</li>
+      <li><b>High frequencies</b>: sensor noise. |T| ≈ |L| must be small, so |L| has to stay <b>below</b> a high-frequency obstacle.</li>
+      <li><b>In between</b>: cross 0 dB with a slope of about −20 dB/decade and a good phase margin. The crossover ω<sub>c</sub> is roughly the closed-loop bandwidth.</li>
+      <li>For a stable L, the Nyquist condition on the Bode plot is simply: phase above −180° at ω<sub>c</sub>, and magnitude below 0 dB where the phase crosses −180°.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>The brute-force way</h2>
+    <ul>
+      <li>Draw an L<sub>des</sub> that clears everything, then set C = L<sub>des</sub>/P. In the slide example that works, but it gives a complicated controller.</li>
+      <li>It also cancels the plant's dynamics inside the controller. For an unstable or non-minimum-phase plant that means unstable pole-zero cancellations — not allowed.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>The standard pieces</h2>
+    <div class="arch">
+      <div>
+        <h3>Gain k</h3>
+        <p>Shifts the whole magnitude plot up or down; the phase does not move. More gain gives better tracking and a faster crossover, but often less phase margin.</p>
+      </div>
+      <div>
+        <h3>Integrator 1/s</h3>
+        <p>Zero steady-state error to a step. Each extra integrator handles the next ramp order.</p>
+      </div>
+      <div>
+        <h3>Lead (s/a + 1)/(s/b + 1), a &lt; b</h3>
+        <p>Adds phase around √(ab), at most 2·arctan√(b/a) − 90°. Used to <b>raise the phase margin</b>: centre it at the crossover you want. The price: b/a more gain at high frequency, so more noise.</p>
+      </div>
+      <div>
+        <h3>Lag (s/a + 1)/(s/b + 1), b &lt; a</h3>
+        <p>The mirror image. Multiply k by a/b and you gain a/b at <b>low frequency</b> while the high-frequency gain stays put. Used for tracking and disturbance rejection. Keep a well below ω<sub>c</sub>, or its phase dip eats your margin.</p>
+      </div>
+    </div>
+    <ul style="margin-top: 14px">
+      <li>A PID is just an extreme lead-lag: k(s/z<sub>1</sub> + 1)(s/z<sub>2</sub> + 1)/(s(s/p + 1)), with the lag's pole pushed to 0 and the lead's pole pushed far out.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>The slide example, step by step</h2>
+    <ul>
+      <li>Plant 0.01(s + 10)²/(s(s² + 2s + 2)); specs: bandwidth ≥ 10 rad/s, phase margin ≥ 45°, zero step error, 1% error below 0.1 rad/s, 5% above 100 rad/s.</li>
+      <li><b>Gain alone</b>: k = 20 looks right but is actually unstable. k = 500 is stable but has almost no phase margin.</li>
+      <li><b>Add a lead</b> centred at the crossover, and lower the gain to keep the crossover in place: C = 150·(0.3s + 1)/(s/30 + 1). Everything passes except noise.</li>
+      <li><b>Add one more pole</b> past the crossover, 1/(s/50 + 1), to push the high-frequency gain under the obstacle. Done — far simpler than brute force.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>A recipe for open-loop stable plants</h2>
+    <ul>
+      <li>Work from <b>left to right</b>, low frequency to high.</li>
+      <li>1. Count the integrators you need for the ramps you must track exactly.</li>
+      <li>2. Set the gain so the low-frequency asymptote clears the tracking obstacle.</li>
+      <li>3. Add poles and zeros of the form (τs + 1) so the plot crosses 0 dB at about −20 dB/decade. Poles bend it down, zeros bend it up.</li>
+      <li>4. Past the crossover, add poles until the noise obstacle is cleared.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>What no controller can fix</h2>
+    <ul>
+      <li>Split the plant into a "nice" part and an <b>all-pass</b> part D(s) holding the right-half-plane poles and zeros. D does not change the magnitude, but it adds phase lag — a "Bode demon" in the loop.</li>
+      <li>A <b>non-minimum-phase zero</b> at z costs 2·arctan(ω<sub>c</sub>/z) of phase: a <b>ceiling</b> on the crossover. Slow NMP zeros are the worst.</li>
+      <li>An <b>unstable pole</b> at p costs 2·arctan(p/ω<sub>c</sub>): a <b>floor</b> under the crossover. You need a fast controller and strong actuators. Fast unstable poles are the worst.</li>
+      <li>Giving each 45°: ω<sub>c</sub> ≲ z/2 and ω<sub>c</sub> ≳ 2p. With both in one plant you need z ≳ 4p, or there is no good design at all.</li>
+      <li><b>Bode's integral</b>: the area under log|S| over all frequencies is fixed (π·Σ Re of the unstable poles). Push |S| down somewhere and it pops up somewhere else — the <b>waterbed effect</b>.</li>
+    </ul>
+  </div>
+
+  <div class="keep">
+    <h2>If you keep one thing</h2>
+    <p>
+      Gain moves the whole magnitude plot, a lead buys phase at the crossover, and a lag buys gain at low
+      frequency. Add them one at a time and watch the Bode plot add up. But right-half-plane poles and
+      zeros set limits that no controller can get around.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Worth doing this week</h2>
+    <ul>
+      <li>Read <b>Åström &amp; Murray, sections 12.1–12.3 and 14.2–14.3</b>.</li>
+      <li>Redo the slide example in MATLAB: plot L for k = 20, k = 500, then with the lead, then with the extra pole, and read the margins off <code>margin</code> each time.</li>
+      <li>Work out the maximum phase of a lead with b/a = 10. Where is it, and how much high-frequency gain does it cost?</li>
+    </ul>
+  </div>
+
+  <p class="fine">
+    Written by AI from the lecture slides, so treat it as a reminder rather than a source.<br>
+    <a href="https://video.ethz.ch/lectures/d-mavt/2026/autumn/151-0591-00L">Lecture recording</a> ·
+    <a href="https://idsc.ethz.ch/education/lectures/control-systems-i.html">Course page</a>
+  </p>
+
+</div>
+</body>
+</html>

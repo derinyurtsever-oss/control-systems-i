@@ -80,7 +80,12 @@ window.ROOMS = [
               { label: "If you have time", tone: "should", items: ["5"] },
               { label: "If you are interested", tone: "could", items: ["3", "4"] }
             ] },
-            { week: 10, pending: true, tiers: [] }
+            { week: 10, pending: true, tiers: [] },
+            { week: 11, tiers: [
+              { label: "Definitely do", tone: "must", items: ["2"] },
+              { label: "If you have time", tone: "should", items: ["1"] },
+              { label: "If you are interested", tone: "could", items: ["3", "4"] }
+            ] }
           ]
         }
       },
@@ -89,20 +94,20 @@ window.ROOMS = [
         x: 83, y: 53.3,
         label: "This week's tool",
         panel: {
-          kicker: "Week 10 · Try it yourself",
-          title: "The shower",
-          lead: "You turn the tap, but the water answers late. Too cold, more, more — then everything arrives at once. Same water every time; only the hand on the tap changes.",
+          kicker: "Week 11 · Try it yourself",
+          title: "One plant, three tools",
+          lead: "The last example on the sheet: P(s) = 1/(s + 1)³ on the Bode obstacle course. Steer it through with a gain, a lead and a lag, and watch the Bode plots add up.",
           list: [
-            "Patient (K = 4): every swing smaller than the last",
-            "K = 8: hot, cold, hot, cold forever — L(jω) = −1",
-            "Impatient (K = 16): every swing bigger, until it runs away",
-            "One trip around the loop multiplies a wobble by −L(jω)"
+            "C = 4: stable, but 27° of phase margin and the step ends at 0.8",
+            "Just more gain (K = 40): tracking fixed, but unstable",
+            "+ lead: the phase margin goes up to 51°",
+            "+ lag: ×10 at low frequency, the step ends at 0.98"
           ],
           links: [
-            { label: "Open the demo", href: "tools/shower.html" },
-            { label: "Last week: arrow to Bode plot", href: "tools/bode-pole.html" }
+            { label: "Open the demo", href: "tools/loop-shaping.html" },
+            { label: "Last week: the shower", href: "tools/shower.html" }
           ],
-          note: "The plant alone is harmless. The closed loop with us in it makes it oscillate."
+          note: "A gain moves the magnitude. A lead buys phase at the crossover. A lag buys gain at low frequency."
         }
       },
       {
@@ -110,18 +115,18 @@ window.ROOMS = [
         x: 73.5, y: 44.9,
         label: "Today's exercise",
         panel: {
-          kicker: "Week 10 · Today",
-          title: "Nyquist",
-          lead: "Is the closed loop stable? Today we answer that from the open loop alone.",
+          kicker: "Week 11 · Today",
+          title: "Frequency-Domain Specifications",
+          lead: "The questions of week 8 — how fast, how calm, how precise — asked in the picture of weeks 9 and 10.",
           list: [
-            "Sketching polar plots: where they start, end, turn and cross",
-            "Nyquist plot = polar plot + its mirror image",
-            "What can go wrong when we close the loop: the critical point −1",
-            "Walking around zeros and poles: N = Z − P, and the Nyquist criterion Z = N + P"
+            "How safe are we: gain margin and phase margin, on Nyquist and on Bode",
+            "What a good loop does with commands, disturbances and noise",
+            "The Bode obstacle course: |T| ≈ 1 where commands live, |T| ≈ 0 where noise lives",
+            "Steering L(s) through it: gain, lead and lag"
           ],
           links: [
-            { label: "Worksheet 10", href: "files/week-10-worksheet.pdf" },
-            { label: "Worksheet 9", href: "files/week-9-worksheet.pdf" }
+            { label: "Worksheet 11", href: "files/week-11-worksheet.pdf" },
+            { label: "Worksheet 10", href: "files/week-10-worksheet.pdf" }
           ],
           note: "Solutions go up straight after the session."
         }
@@ -176,7 +181,7 @@ window.ROOMS = [
           title: "Lecture recaps",
           lead: "A short AI-generated summary of each lecture, for catching up or revising. If something looks off, the slides are the reference.",
           links: [
-            { label: "This week's recap", href: "recaps/lecture-10.html" },
+            { label: "This week's recap", href: "recaps/lecture-11.html" },
             { label: "All recaps", href: "recaps/" }
           ]
         }
