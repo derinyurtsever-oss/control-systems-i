@@ -87,8 +87,8 @@ window.ROOMS = [
               { label: "If you are interested", tone: "could", items: ["3", "4"] }
             ] },
             { week: 12, tiers: [
-              { label: "Definitely do", tone: "must", items: ["1.1", "1.2"] },
-              { label: "If you have time", tone: "should", items: ["1.3"] }
+              { label: "Definitely do", tone: "must", items: ["1.1"] },
+              { label: "If you have time", tone: "should", items: ["1.2", "1.3"] }
             ] }
           ]
         }
