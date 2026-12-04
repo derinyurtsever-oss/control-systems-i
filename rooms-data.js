@@ -85,6 +85,10 @@ window.ROOMS = [
               { label: "Definitely do", tone: "must", items: ["2"] },
               { label: "If you have time", tone: "should", items: ["1"] },
               { label: "If you are interested", tone: "could", items: ["3", "4"] }
+            ] },
+            { week: 12, tiers: [
+              { label: "Definitely do", tone: "must", items: ["1.1", "1.2"] },
+              { label: "If you have time", tone: "should", items: ["1.3"] }
             ] }
           ]
         }
@@ -94,20 +98,20 @@ window.ROOMS = [
         x: 83, y: 53.3,
         label: "This week's tool",
         panel: {
-          kicker: "Week 11 · Try it yourself",
-          title: "One plant, three tools",
-          lead: "The last example on the sheet: P(s) = 1/(s + 1)³ on the Bode obstacle course. Steer it through with a gain, a lead and a lag, and watch the Bode plots add up.",
+          kicker: "Week 12 · Try it yourself",
+          title: "Racing with lag",
+          lead: "Page 5 of the sheet: an online racing game with lag. You steer by what you see, so you always steer the car where it was. Same player, same steering — only the connection changes.",
           list: [
-            "C = 4: stable, but 27° of phase margin and the step ends at 0.8",
-            "Just more gain (K = 40): tracking fixed, but unstable",
-            "+ lead: the phase margin goes up to 51°",
-            "+ lag: ×10 at low frequency, the step ends at 0.98"
+            "No delay, 0.25 s, 0.40 s, 0.60 s: the four plots draw themselves",
+            "Up close: the ghost you see, and the input that arrives too late",
+            "Past 0.52 s the whole phase margin is gone",
+            "You drive: try to stay on the road with 0.6 s of lag"
           ],
           links: [
-            { label: "Open the demo", href: "tools/loop-shaping.html" },
-            { label: "Last week: the shower", href: "tools/shower.html" }
+            { label: "Open the demo", href: "tools/lag-racing.html" },
+            { label: "Last week: one plant, three tools", href: "tools/loop-shaping.html" }
           ],
-          note: "A gain moves the magnitude. A lead buys phase at the crossover. A lag buys gain at low frequency."
+          note: "The controller is not at fault. The lag makes us unstable: φm = φm,0 − ωc·τ."
         }
       },
       {
@@ -115,18 +119,19 @@ window.ROOMS = [
         x: 73.5, y: 44.9,
         label: "Today's exercise",
         panel: {
-          kicker: "Week 11 · Today",
-          title: "Frequency-Domain Specifications",
-          lead: "The questions of week 8 — how fast, how calm, how precise — asked in the picture of weeks 9 and 10.",
+          kicker: "Week 12 · Today",
+          title: "Time Delays, Nonlinear Systems",
+          lead: "After choosing C(s) we have to implement it — and real systems have delay.",
           list: [
-            "How safe are we: gain margin and phase margin, on Nyquist and on Bode",
-            "What a good loop does with commands, disturbances and noise",
-            "The Bode obstacle course: |T| ≈ 1 where commands live, |T| ≈ 0 where noise lives",
-            "Steering L(s) through it: gain, lead and lag"
+            "Recap: Nyquist, margins and the Bode obstacle course",
+            "Racing with lag: why a delay makes us unstable",
+            "The transfer function e^(−sτ): magnitude 1, phase −ωτ",
+            "φm = φm,0 − ωc·τ, and the Padé approximation",
+            "Recap on nonlinear systems and linearization"
           ],
           links: [
-            { label: "Worksheet 11", href: "files/week-11-worksheet.pdf" },
-            { label: "Worksheet 10", href: "files/week-10-worksheet.pdf" }
+            { label: "Worksheet 12", href: "files/week-12-worksheet.pdf" },
+            { label: "Worksheet 11", href: "files/week-11-worksheet.pdf" }
           ],
           note: "Solutions go up straight after the session."
         }
@@ -181,7 +186,7 @@ window.ROOMS = [
           title: "Lecture recaps",
           lead: "A short AI-generated summary of each lecture, for catching up or revising. If something looks off, the slides are the reference.",
           links: [
-            { label: "This week's recap", href: "recaps/lecture-11.html" },
+            { label: "This week's recap", href: "recaps/lecture-12.html" },
             { label: "All recaps", href: "recaps/" }
           ]
         }

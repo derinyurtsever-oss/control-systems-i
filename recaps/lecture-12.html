@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>Lecture 12 recap — Time Delays</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📝</text></svg>">
+<link rel="stylesheet" href="recap.css">
+</head>
+<body>
+<div class="wrap">
+
+  <a class="back" href="./">← All recaps</a>
+
+  <p class="eyebrow">Lecture 12 · 2 December</p>
+  <h1>Time delays, implementation, nonlinear systems</h1>
+  <p class="robot"><span>✨</span><span>AI-generated recap — check anything important against the slides</span></p>
+
+  <p class="lede">
+    Real loops are never instant. The computer needs time to compute, water needs time to travel down
+    the pipe, and a signal to a Mars rover takes minutes. This lecture shows what a delay does to a
+    loop, then how a controller actually ends up running on a microcontroller, and finally how all the
+    linear tools still apply to a nonlinear system.
+  </p>
+
+  <div class="card">
+    <h2>The transfer function of a delay</h2>
+    <ul>
+      <li>A delay of T seconds turns u(t) into y(t) = u(t − T). It is <b>linear</b>, and its transfer function is <b>e<sup>−sT</sup></b>.</li>
+      <li>That is <b>not a rational function</b>: no poles, no zeros. So the root locus does not apply directly.</li>
+      <li>Frequency response: |e<sup>−jωT</sup>| = 1 and ∠ = −ωT. The magnitude is untouched; the phase drops linearly in ω, which looks like a steep plunge on a log axis. The polar plot is the unit circle, wound round again and again.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>What it does to a loop</h2>
+    <ul>
+      <li>With a delay, L'(s) = e<sup>−sT</sup>L(s). The magnitude plot is the same, so the crossover ω<sub>c</sub> does not move. Each point of the polar plot gets rotated clockwise by ωT.</li>
+      <li>So the phase margin shrinks: <b>φ<sub>m,T</sub> = φ<sub>m,0</sub> − ω<sub>c</sub>T</b>. The faster the loop (the higher ω<sub>c</sub>), the more a given delay hurts.</li>
+      <li>Example: k/(s + 1) is stable for every k &gt; 0 without a delay. With one, the polar plot now crosses the negative real axis infinitely often, and the gain margin becomes finite.</li>
+    </ul>
+  </div>
+
+  <div class="keep">
+    <h2>The delay margin</h2>
+    <p>
+      The largest delay a loop can take is <b>T<sub>max</sub> = φ<sub>m,0</sub>/ω<sub>c</sub></b>, with the margin in radians.
+      Turned around, if you want about a radian of margin, a delay T caps the crossover at roughly 1/T — a hard
+      bandwidth limit no controller can get around. 20 ms of computation allows at most about 50 rad/s. And
+      five seconds of pipe in a shower means it can't settle in much less than five seconds, whoever is turning
+      the tap.
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>Designing with a delay</h2>
+    <ul>
+      <li>Design the controller ignoring the delay, then check the effective phase margin.</li>
+      <li>If it is too small, either <b>add phase</b> at the crossover (a lead) or <b>lower the crossover</b> (less gain, or a lag to keep the tracking). Repeat until it works.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Delays on the root locus: Padé</h2>
+    <ul>
+      <li>A Taylor series 1 − sT + (sT)²/2 is fine for small sT but blows up at high frequency, unlike the real delay.</li>
+      <li>The first-order <b>Padé approximation</b> keeps the magnitude at exactly 1: <b>e<sup>−sT</sup> ≈ (2/T − s)/(2/T + s)</b>.</li>
+      <li>It shows up as a pole at −2/T and a <b>non-minimum-phase zero at +2/T</b>. For large gain one closed-loop pole heads to that zero — so with a delay you cannot raise the gain forever.</li>
+      <li>It is only an approximation; it estimates k &lt; 3 for the slide example, which is not exact. The only tool that is always right with delays is the <b>Nyquist plot</b>.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Putting a controller on a computer</h2>
+    <ul>
+      <li>Write C(s) in state space (for example, the controllable canonical form). The input is the error e, the output is the command u.</li>
+      <li>Then loop forever: read r and y, compute e, set u = Cx + De, update x ← x + (Ax + Be)·dt, send u.</li>
+      <li>A D term needs a derivative of the error: use (e − e<sub>old</sub>)/dt.</li>
+      <li>Holding u constant over each sampling period (a zero-order hold) acts like a <b>delay of dt/2</b>. If 2/dt is well above the crossover, it is fine. If not, you lose phase margin — buy a faster computer, or use discrete-time design (not part of this course).</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Nonlinear systems</h2>
+    <ul>
+      <li>Most real systems are not linear: superposition fails, and the behaviour depends on the starting point and the size of the input. Still, most real control systems, flight control included, are designed with linear tools.</li>
+      <li>Find an <b>equilibrium</b> (x̄, ū) with f(x̄, ū) = 0, shift coordinates so it sits at the origin, and take the Jacobians: A = ∂f/∂x, B = ∂f/∂u, C = ∂h/∂x, D = ∂h/∂u.</li>
+      <li><b>Lyapunov's indirect method</b>: if the linearized closed loop is asymptotically stable, so is the nonlinear one — in some neighbourhood of the equilibrium, whose size the theorem does not tell you.</li>
+      <li>The line-following robot: linearized, G(s) = (v̄ + Ls)/s². Forwards, P or PI control works and matches the nonlinear simulation. <b>Backwards</b> (v̄ &lt; 0) the zero moves to the right half-plane, P control fails, and you need PD or a lead.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Worth doing this week</h2>
+    <ul>
+      <li>Read <b>Åström &amp; Murray, sections 12.1–12.3 and 14.2–14.3</b>.</li>
+      <li>For L = k/s with a delay T: find ω<sub>c</sub> and φ<sub>m,0</sub>, then the largest T before it goes unstable. Check your answer in the week 12 tool.</li>
+      <li>Draw the root locus of k/(s + 1) with the Padé approximation for T = 1 and find where it crosses the imaginary axis.</li>
+    </ul>
+  </div>
+
+  <p class="fine">
+    Written by AI from the lecture slides, so treat it as a reminder rather than a source.<br>
+    <a href="https://video.ethz.ch/lectures/d-mavt/2026/autumn/151-0591-00L">Lecture recording</a> ·
+    <a href="https://idsc.ethz.ch/education/lectures/control-systems-i.html">Course page</a>
+  </p>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>Racing with lag</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
+<style>
+:root {
+  color-scheme: light;
+  --ink:   #1d1d1f;
+  --ink-2: #6e6e73;
+  --ink-3: #a1a1a6;
+  --line:  #e0e3e8;
+  --bg:    #f6f7f9;
+  --card:  #ffffff;
+
+  /* the worksheet's colours */
+  --car:   #2f7fd0;   /* the actual car */
+  --seen:  #8e8e93;   /* where you see it */
+  --input: #f08a1c;   /* your input */
+  --lane:  #8e5bd0;   /* the lane you want */
+  --d0:    #2f7fd0;   /* no delay */
+  --d1:    #2ca02c;   /* τ = 0.25 */
+  --d2:    #f08a1c;   /* τ = 0.40 */
+  --d3:    #e0262b;   /* τ = 0.60 */
+  --good:  #1d9a5b;
+  --bad:   #d4231a;
+  --risky: #e08a00;
+  --blue:  #0a84ff;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+          "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0; min-height: 100vh;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font); font-size: 16px; letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none; user-select: none;
+}
+
+.wrap { max-width: 1260px; margin: 0 auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 12px; }
+:focus-visible { outline: 2.5px solid var(--blue); outline-offset: 2px; border-radius: 10px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: clamp(18px, 2.1vw, 25px); font-weight: 650; letter-spacing: -0.025em; }
+.top .back { font-size: 14px; color: var(--blue); text-decoration: none; }
+.top .back:hover { text-decoration: underline; }
+.sub { margin: -6px 0 0; color: var(--ink-2); font-size: 15px; }
+
+.card {
+  background: var(--card); border-radius: 20px; padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 12px 30px -18px rgba(16,24,40,.25);
+}
+.card h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+.card h2 .tag { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--ink-2); margin-left: 8px; font-weight: 600; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+
+canvas { display: block; width: 100%; height: auto; }
+#strips { cursor: pointer; }
+
+.legend { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; font-size: 13.5px; color: var(--ink-2); margin-top: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 18px; height: 4px; border-radius: 2px; background: var(--c); }
+.legend i.dash { background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 9px); }
+
+.why { display: grid; gap: 10px; font-size: 14.5px; color: var(--ink-2); }
+.why p { margin: 0; }
+.why .loop { font-family: var(--mono); font-size: 15px; font-weight: 650; color: var(--ink); padding: 8px 12px; border-radius: 12px; background: #f6f7f9; text-align: center; }
+.why .big { font-size: clamp(30px, 3.6vw, 44px); font-weight: 750; letter-spacing: -0.03em; color: var(--tone, var(--ink)); font-variant-numeric: tabular-nums; line-height: 1.05; }
+.why .big small { font-size: 15px; font-weight: 600; color: var(--ink-2); letter-spacing: 0; margin-left: 6px; }
+.verdict { padding: 11px 14px; border-radius: 14px; font-size: 16.5px; font-weight: 700; color: #fff; background: var(--tone, var(--ink)); }
+.verdict small { display: block; font-size: 13.5px; font-weight: 550; opacity: .92; margin-top: 2px; }
+.stable { --tone: var(--good); } .edge { --tone: var(--risky); } .unstable { --tone: var(--bad); }
+
+.say {
+  min-height: 34px; margin: 2px 0;
+  font-size: clamp(16px, 2vw, 21px); font-weight: 550; letter-spacing: -0.02em;
+  text-align: center;
+}
+.say .dim { color: var(--ink-3); }
+
+.controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: center; }
+button {
+  font: inherit; font-size: 15px; font-weight: 600;
+  padding: 10px 16px; border: 0; border-radius: 999px;
+  background: var(--card); color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: background .15s;
+}
+button:hover { background: #f0f2f5; }
+button.primary { background: var(--blue); color: #fff; box-shadow: none; min-width: 130px; }
+button.primary:hover { background: #0070e0; }
+button[aria-pressed="true"] { background: var(--ink); color: #fff; box-shadow: none; }
+button.tau[aria-pressed="true"] { background: var(--c); }
+button .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 7px; vertical-align: 1px; }
+button.tau[aria-pressed="true"] .dot { background: #fff; }
+kbd { font: inherit; font-size: 11px; font-weight: 700; opacity: .55; margin-left: 7px; letter-spacing: .04em; }
+.sep { width: 1px; height: 26px; background: var(--line); margin: 0 2px; }
+
+.slider { display: flex; align-items: center; gap: 10px; padding: 6px 14px; background: var(--card); border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); }
+.slider label { font-size: 14px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.slider output { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 50px; text-align: right; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 160px; height: 5px; border-radius: 999px; background: var(--line); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 19px; height: 19px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.32); cursor: pointer; }
+input[type=range]::-moz-range-thumb { width: 19px; height: 19px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.32); cursor: pointer; }
+
+/* steering pads for "you drive" */
+.pads { display: none; gap: 10px; justify-content: center; }
+.pads.on { display: flex; }
+.pads button { min-width: 150px; padding: 16px 20px; font-size: 18px; touch-action: none; }
+.pads button.held { background: var(--input); color: #fff; box-shadow: none; }
+
+details.sheet { background: var(--card); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); padding: 12px 16px; font-size: 14.5px; }
+details.sheet summary { cursor: pointer; font-weight: 650; }
+details.sheet ol { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 10px; color: var(--ink-2); }
+details.sheet b { color: var(--ink); }
+details.sheet .line { color: var(--ink); font-style: italic; }
+
+@media (max-width: 980px) {
+  .grid { grid-template-columns: 1fr; }
+  kbd { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="top">
+    <h1>Racing with lag</h1>
+    <a class="back" href="../">← back to the room</a>
+  </div>
+  <p class="sub">Page 5 of the sheet: an online racing game with lag. You steer by what you see — so you always steer the car where it <i>was</i>.</p>
+
+  <section class="card">
+    <h2 id="roadTitle">The road<span class="tag" id="roadTag">τ = 0.40 s</span></h2>
+    <canvas id="road" width="1200" height="400"></canvas>
+    <div class="legend" id="legend">
+      <span><i style="--c: var(--car)"></i>actual car</span>
+      <span><i class="dash" style="--c: var(--seen)"></i>where you see it</span>
+      <span><i style="--c: var(--input)"></i>your input</span>
+      <span><i class="dash" style="--c: var(--lane)"></i>the lane you want</span>
+    </div>
+  </section>
+
+  <div class="pads" id="pads">
+    <button type="button" id="padUp">▲ steer up</button>
+    <button type="button" id="padDown">▼ steer down</button>
+  </div>
+
+  <p class="say" id="say">Four players, four connections. Each one starts a bit above the lane and steers back by what they see. Press space.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>The four players from page 5<span class="tag">click one to watch it up close</span></h2>
+      <canvas id="strips" width="1200" height="600"></canvas>
+    </section>
+
+    <section class="card">
+      <h2>Why the lag decides</h2>
+      <div class="why" id="why">
+        <div class="loop">L(s) = k · (1/s) · e<sup>−sτ</sup>, &nbsp;k = 3</div>
+        <p>The delay leaves the magnitude alone, so the crossover stays at ω<sub>c</sub> = 3 rad/s. It only costs phase there: ω<sub>c</sub>·τ.</p>
+        <div class="big" id="pm">21°<small>phase margin</small></div>
+        <p id="pmCalc">90° − 3 · 0.40 rad = 90° − 69° = 21°</p>
+        <div class="verdict" id="verdict"></div>
+        <p>Delay margin: the loop can take at most τ<sub>max</sub> = (π/2)/3 ≈ <b>0.52 s</b> of lag.</p>
+      </div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="btnGo" type="button">Race<kbd>SPACE</kbd></button>
+    <button id="btnReset" type="button">Restart<kbd>R</kbd></button>
+    <span class="sep"></span>
+    <button type="button" class="tau" data-tau="0" style="--c: var(--d0)"><span class="dot"></span>no delay<kbd>1</kbd></button>
+    <button type="button" class="tau" data-tau="0.25" style="--c: var(--d1)"><span class="dot"></span>τ = 0.25<kbd>2</kbd></button>
+    <button type="button" class="tau" data-tau="0.4" style="--c: var(--d2)"><span class="dot"></span>τ = 0.40<kbd>3</kbd></button>
+    <button type="button" class="tau" data-tau="0.6" style="--c: var(--d3)"><span class="dot"></span>τ = 0.60<kbd>4</kbd></button>
+    <div class="slider">
+      <label for="tauIn">any τ</label>
+      <input type="range" id="tauIn" min="0" max="0.8" step="0.01" value="0.4" aria-label="Delay τ in seconds">
+      <output id="tauOut">0.40 s</output>
+    </div>
+    <span class="sep"></span>
+    <button id="btnDrive" type="button" aria-pressed="false">You drive<kbd>D</kbd></button>
+  </div>
+
+  <details class="sheet">
+    <summary>How to run this</summary>
+    <ol>
+      <li><b>Race (space).</b> All four players start the same distance above the lane and use exactly the same steering rule:
+        steer back, harder the further off you look. The four plots of page 5 draw themselves. The only difference is the connection.</li>
+      <li><b>Click a strip</b> to put that player on the big road. Watch the grey ghost — that is what the player sees — and the orange
+        arrow, which is how they steer. With τ = 0.60 the arrow is always pushing the car where it <i>was</i>.
+        <div class="line">"The controller is not at fault. The lag makes us unstable."</div></li>
+      <li><b>Drag the slider</b> through 0.52 s: below it the swings die out, above it they grow. That is the delay margin
+        φ<sub>m,0</sub>/ω<sub>c</sub> = (π/2)/3.</li>
+      <li><b>You drive (D).</b> Pick a delay, get a volunteer, and let them hold ▲/▼ (or the arrow keys). The screen only shows the
+        delayed car, and a bit of wind pushes it around. With 0.6 s almost nobody stays on the road — and when they crash,
+        the tool shows where the car really was.</li>
+    </ol>
+    <p style="margin:14px 0 0; color: var(--ink-2)">
+      The car moves sideways as fast as the player steers (1/s), the player steers k = 3 times the error they see,
+      and the road edges are at twice the starting offset.
+      Keys: <b>space</b> race / pause · <b>R</b> restart · <b>1–4</b> delays · <b>D</b> you drive · <b>↑/↓</b> steer · <b>F</b> fullscreen.
+    </p>
+  </details>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var K = 3, EDGE = 2, START = 1, T_END = 8, H = 0.004;
+  var TAUS = [0, 0.25, 0.4, 0.6], COLS = ["d0", "d1", "d2", "d3"];
+
+  /* ---------------- a player on a laggy connection ----------------
+     y' = u,   u = K·(0 − y(t − τ)):  you steer by the position you see, which is τ old.
+     Before t = 0 the car was sitting still at y = START. */
+
+  function Run(tau) {
+    this.tau = tau; this.y = [START]; this.u = [0]; this.t = 0; this.crash = null;
+  }
+  Run.prototype.seenAt = function (i) {          // what the player sees at sample i
+    var d = Math.round(this.tau / H), j = i - d;
+    return j < 0 ? START : this.y[j];
+  };
+  Run.prototype.step = function (dt) {
+    var n = Math.max(1, Math.round(dt / H));
+    for (var k = 0; k < n && this.t < T_END && this.crash === null; k++) {
+      var i = this.y.length - 1, u = -K * this.seenAt(i);
+      var yn = this.y[i] + H * u;
+      this.y.push(yn); this.u.push(u); this.t += H;
+      if (Math.abs(yn) >= EDGE) this.crash = this.t;
+    }
+  };
+  Run.prototype.at = function (t) { return this.y[Math.min(this.y.length - 1, Math.max(0, Math.round(t / H)))]; };
+
+  var runs = [], focusTau = 0.4, focus = null, playing = false;
+  var mode = "auto";            // or "drive"
+
+  function reset() {
+    runs = TAUS.map(function (t) { return new Run(t); });
+    focus = new Run(focusTau);
+    playing = false; region = null;
+    drive = newDrive();
+    paint();
+  }
+
+  /* ---------------- you drive ---------------- */
+
+  var drive = null, keys = { up: false, down: false };
+  function newDrive() { return { y: [0], t: 0, crash: null, tau: focusTau }; }
+  function wind(t) { return 0.25 * Math.sin(1.9 * t + 1.3) + 0.2 * Math.sin(3.3 * t + 2.1); }
+  function track(t) { return 1.8 * Math.sin(0.5 * t) + 0.7 * Math.sin(1.3 * t + 0.5) - 0.7 * Math.sin(0.5); }   // 0 at t = 0
+  function driveStep(dt) {
+    var n = Math.max(1, Math.round(dt / H));
+    for (var k = 0; k < n && drive.crash === null; k++) {
+      var u = (keys.up ? 2.2 : 0) - (keys.down ? 2.2 : 0);
+      var i = drive.y.length - 1, yn = drive.y[i] + H * (u + wind(drive.t));
+      drive.y.push(yn); drive.t += H;
+      if (Math.abs(yn - track(drive.t)) >= EDGE) drive.crash = drive.t;
+    }
+  }
+  function driveSeen(i) { var j = i - Math.round(drive.tau / H); return j < 0 ? 0 : drive.y[j]; }
+
+  /* ---------------- drawing helpers ---------------- */
+
+  var FONT = getComputedStyle(document.documentElement).getPropertyValue("--font");
+  function col(n) { return getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim(); }
+  function rr(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function carBox(ctx, x, y, w, h, fill, dashed) {
+    rr(ctx, x - w / 2, y - h / 2, w, h, 6);
+    if (dashed) { ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fill(); ctx.setLineDash([6, 5]); ctx.strokeStyle = fill; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]); }
+    else { ctx.fillStyle = fill; ctx.fill(); }
+  }
+  function cross(ctx, x, y, r, colour) {
+    ctx.strokeStyle = colour; ctx.lineWidth = 6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r); ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r); ctx.stroke();
+  }
+
+  /* ---------------- the big road ---------------- */
+
+  function drawDrive() {
+    var cv = $("road"), ctx = cv.getContext("2d"), W = cv.width, Hh = cv.height;
+    ctx.clearRect(0, 0, W, Hh);
+    var mid = Hh / 2, S = 50, WIN = 4.5, carX = W * 0.62;
+    var Y = function (v) { return mid - v * S; };
+    var r = drive, tSeen = Math.max(0, r.t - r.tau);       // your screen shows the world τ ago
+    var X = function (tt) { return carX - (tSeen - tt) / WIN * W; };
+    var s0 = tSeen - WIN * 0.62, s1 = tSeen + WIN * 0.4;
+
+    // the track: grass, then the road along its centre line
+    ctx.fillStyle = "#e3ead9"; ctx.fillRect(0, 0, W, Hh);
+    function band(off) { ctx.beginPath(); for (var q = 0; q <= 160; q++) { var tt = s0 + (s1 - s0) * q / 160; var x = X(tt), y = Y(track(tt) + off); if (!q) ctx.moveTo(x, y); else ctx.lineTo(x, y); } }
+    ctx.lineCap = "butt"; ctx.lineJoin = "round";
+    band(0); ctx.strokeStyle = "#4a4a4f"; ctx.lineWidth = 2 * EDGE * S + 16; ctx.stroke();
+    band(0); ctx.strokeStyle = "#eeefea"; ctx.lineWidth = 2 * EDGE * S; ctx.stroke();
+    band(0); ctx.strokeStyle = col("lane"); ctx.lineWidth = 3; ctx.setLineDash([16, 12]); ctx.stroke(); ctx.setLineDash([]);
+
+    // where you see the car: the path so far, and the car now
+    var iSeen = Math.max(0, Math.round(tSeen / H)), i0 = Math.max(0, Math.round(s0 / H));
+    ctx.strokeStyle = col("seen"); ctx.lineWidth = 4; ctx.setLineDash([10, 9]); ctx.beginPath();
+    for (var i = i0; i <= iSeen; i += 3) { var x = X(i * H), y = Y(r.y[i]); if (i === i0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.stroke(); ctx.setLineDash([]);
+    carBox(ctx, carX, Y(r.y[iSeen]), 64, 34, col("seen"), true);
+    ctx.fillStyle = "#6e6e73"; ctx.font = "600 21px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText("what you see", carX + 42, Y(r.y[iSeen]) - 30);
+
+    // after a crash: where the car really was
+    if (r.crash !== null) {
+      ctx.strokeStyle = col("bad"); ctx.lineWidth = 6; ctx.beginPath();
+      var iN = r.y.length - 1;
+      for (var j = i0; j <= iN; j += 3) { var xx = X(j * H), yy = Y(r.y[j]); if (j === i0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy); }
+      ctx.stroke();
+      carBox(ctx, X(r.t), Y(r.y[iN]), 64, 34, col("bad"));
+      cross(ctx, X(r.t), Y(r.y[iN]), 22, "#fff");
+      ctx.fillStyle = col("bad"); ctx.font = "700 21px " + FONT; ctx.textAlign = "left";
+      ctx.fillText("where the car really was", X(r.t) + 42, Y(r.y[iN]) + 30);
+      ctx.font = "800 30px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText("off the road after " + r.crash.toFixed(1) + " s", W / 2, 12);
+    }
+    // your input
+    var u = (keys.up ? 2.2 : 0) - (keys.down ? 2.2 : 0);
+    if (u && r.crash === null) {
+      var y0 = Y(r.y[iSeen]), len = -u * 28, dir = len > 0 ? 1 : -1;
+      ctx.strokeStyle = col("input"); ctx.fillStyle = col("input"); ctx.lineWidth = 6; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(carX - 70, y0); ctx.lineTo(carX - 70, y0 + len); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(carX - 70, y0 + len + dir * 14); ctx.lineTo(carX - 81, y0 + len - dir * 2); ctx.lineTo(carX - 59, y0 + len - dir * 2); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = "#1d1d1f"; ctx.font = "700 24px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText("on the road: " + (r.crash !== null ? r.crash : r.t).toFixed(1) + " s", 16, 12);
+    if (r.t === 0) { ctx.fillStyle = "#6e6e73"; ctx.font = "600 22px " + FONT; ctx.fillText("hold ▲ or ▼ to start", 16, 44); }
+  }
+
+  function drawRoad() {
+    if (mode === "drive") return drawDrive();
+    var cv = $("road"), ctx = cv.getContext("2d"), W = cv.width, Hh = cv.height;
+    ctx.clearRect(0, 0, W, Hh);
+    var mid = Hh / 2, half = 150;                          // ±EDGE maps to ±half
+    var Y = function (v) { return mid - v / EDGE * half; };
+    var WIN = 4.5, carX = W * 0.72;                        // seconds on screen, where the car sits
+
+    var r = mode === "drive" ? drive : focus;
+    var t = r.t;
+    var X = function (tt) { return carX - (t - tt) / WIN * W; };
+
+    // the road
+    ctx.fillStyle = "#eeefea"; ctx.fillRect(0, Y(EDGE), W, Y(-EDGE) - Y(EDGE));
+    ctx.fillStyle = "#4a4a4f"; ctx.fillRect(0, Y(EDGE) - 8, W, 8); ctx.fillRect(0, Y(-EDGE), W, 8);
+    ctx.fillStyle = "rgba(29,29,31,.06)";
+    for (var m = Math.floor((t - WIN) / 0.5) * 0.5; m < t + 2; m += 0.5) { ctx.fillRect(X(m), Y(EDGE), 3, Y(-EDGE) - Y(EDGE)); }
+    ctx.strokeStyle = col("lane"); ctx.lineWidth = 3; ctx.setLineDash([16, 12]);
+    ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(W, mid); ctx.stroke(); ctx.setLineDash([]);
+
+    var i0 = Math.max(0, Math.floor((t - WIN * 0.75) / H)), iN = r.y.length - 1;
+    function seenOf(i) { return mode === "drive" ? driveSeen(i) : r.seenAt(i); }
+
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    // where you see it: the path, dashed
+    ctx.strokeStyle = col("seen"); ctx.lineWidth = 4; ctx.setLineDash([10, 9]);
+    ctx.beginPath();
+    for (var i = i0; i <= iN; i += 3) { var x = X(i * H), y = Y(seenOf(i)); if (i === i0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // the actual car's path — hidden while you drive, until you crash
+    var showActual = mode === "auto" || drive.crash !== null;
+    if (showActual) {
+      ctx.strokeStyle = mode === "drive" ? col("bad") : col("car"); ctx.lineWidth = 6;
+      ctx.beginPath();
+      for (var j = i0; j <= iN; j += 3) { var xx = X(j * H), yy = Y(r.y[j]); if (j === i0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy); }
+      ctx.stroke();
+    }
+
+    // the snapshots, like the boxes on the sheet: every 0.6 s, the car and where you saw it
+    if (mode === "auto") {
+      for (var s = Math.ceil((t - WIN * 0.7) / 0.6) * 0.6; s < t - 0.3; s += 0.6) {
+        if (s < 0) continue;
+        var k = Math.round(s / H);
+        carBox(ctx, X(s), Y(r.seenAt(k)), 46, 26, col("seen"), true);
+        carBox(ctx, X(s), Y(r.y[k]), 46, 26, "rgba(47,127,208,.45)");
+      }
+    }
+
+    // now
+    var yNow = r.y[iN], ySeen = seenOf(iN);
+    carBox(ctx, carX, Y(ySeen), 64, 34, col("seen"), true);
+    ctx.fillStyle = "#6e6e73"; ctx.font = "600 21px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.fillText("where you see it", carX + 42, Y(ySeen) + (Math.abs(ySeen - yNow) < 0.3 ? -30 : 0));
+    if (showActual) {
+      carBox(ctx, carX, Y(yNow), 64, 34, mode === "drive" ? col("bad") : col("car"));
+      ctx.fillStyle = mode === "drive" ? col("bad") : col("car"); ctx.font = "700 21px " + FONT;
+      ctx.fillText(mode === "drive" ? "where the car really was" : "actual car", carX + 42, Y(yNow) + (Math.abs(ySeen - yNow) < 0.3 ? 30 : 0));
+    }
+    // your input
+    var u = mode === "drive" ? (keys.up ? 2.2 : 0) - (keys.down ? 2.2 : 0) : r.u[iN];
+    if (Math.abs(u) > 0.05 && r.crash === null) {
+      var y0 = showActual ? Y(yNow) : Y(ySeen), len = Math.max(-110, Math.min(110, -u * 28));
+      ctx.strokeStyle = col("input"); ctx.fillStyle = col("input"); ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(carX - 70, y0); ctx.lineTo(carX - 70, y0 + len); ctx.stroke();
+      var dir = len > 0 ? 1 : -1;
+      ctx.beginPath(); ctx.moveTo(carX - 70, y0 + len + dir * 14); ctx.lineTo(carX - 81, y0 + len - dir * 2); ctx.lineTo(carX - 59, y0 + len - dir * 2); ctx.closePath(); ctx.fill();
+      ctx.font = "700 20px " + FONT; ctx.textAlign = "right"; ctx.fillText("your input", carX - 84, y0 + len / 2);
+    }
+    if (r.crash !== null) {
+      cross(ctx, carX, Y(Math.max(-EDGE, Math.min(EDGE, yNow))), 22, col("bad"));
+      ctx.fillStyle = col("bad"); ctx.font = "800 30px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText("off the road after " + r.crash.toFixed(1) + " s", W / 2, 12);
+    }
+    if (mode === "drive") {
+      ctx.fillStyle = "#1d1d1f"; ctx.font = "700 24px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("on the road: " + (r.crash !== null ? r.crash : r.t).toFixed(1) + " s", 16, 12);
+    }
+  }
+
+  /* ---------------- the four strips ---------------- */
+
+  function drawStrips() {
+    var cv = $("strips"), ctx = cv.getContext("2d"), W = cv.width, Hh = cv.height;
+    ctx.clearRect(0, 0, W, Hh);
+    var padL = 150, padR = 20, stripH = 118, gap = 16, top = 8;
+    var X = function (t) { return padL + t / T_END * (W - padL - padR); };
+    runs.forEach(function (r, k) {
+      var y0 = top + k * (stripH + gap), mid = y0 + stripH / 2, half = stripH / 2 - 8;
+      var Y = function (v) { return mid - Math.max(-EDGE, Math.min(EDGE, v)) / EDGE * half; };
+      var on = mode === "auto" && Math.abs(r.tau - focusTau) < 1e-9;
+      ctx.fillStyle = on ? "#e9f1fb" : "#eeefea"; ctx.fillRect(padL, y0, W - padL - padR, stripH);
+      ctx.fillStyle = "#4a4a4f"; ctx.fillRect(padL, y0, W - padL - padR, 3); ctx.fillRect(padL, y0 + stripH - 3, W - padL - padR, 3);
+      ctx.strokeStyle = col("lane"); ctx.lineWidth = 2; ctx.setLineDash([10, 9]);
+      ctx.beginPath(); ctx.moveTo(padL, mid); ctx.lineTo(W - padR, mid); ctx.stroke(); ctx.setLineDash([]);
+      if (on) { ctx.strokeStyle = col("blue"); ctx.lineWidth = 3; ctx.strokeRect(padL - 2, y0 - 2, W - padL - padR + 4, stripH + 4); }
+
+      ctx.fillStyle = col(COLS[k]); ctx.font = "700 26px " + FONT; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText(r.tau ? "τ = " + r.tau.toFixed(2) : "no delay", 8, mid);
+
+      ctx.strokeStyle = col(COLS[k]); ctx.lineWidth = 5; ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (var i = 0; i < r.y.length; i += 4) { var x = X(i * H), y = Y(r.y[i]); if (!i) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke();
+      var last = r.y.length - 1;
+      if (r.crash !== null) cross(ctx, X(r.crash), Y(r.y[last]), 13, col("bad"));
+      else { ctx.fillStyle = col(COLS[k]); rr(ctx, X(r.t) - 14, Y(r.y[last]) - 9, 28, 18, 4); ctx.fill(); }
+    });
+    var axisY = top + 4 * (stripH + gap) - 4;
+    ctx.fillStyle = "#8e8e93"; ctx.font = "600 22px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    [0, 2, 4, 6, 8].forEach(function (t) { ctx.fillText(String(t), X(t), axisY); });
+    ctx.fillText("t [s]", (padL + W - padR) / 2, axisY + 26);
+  }
+
+  /* ---------------- text ---------------- */
+
+  var region = null;
+  function paint() {
+    var pmDeg = 90 - K * focusTau * 180 / Math.PI;
+    $("pm").innerHTML = Math.round(pmDeg).toString().replace("-", "−") + "°<small>phase margin</small>";
+    $("pmCalc").textContent = "90° − 3 · " + focusTau.toFixed(2) + " rad = 90° − " + Math.round(K * focusTau * 180 / Math.PI) + "° = " + Math.round(pmDeg).toString().replace("-", "−") + "°";
+    var cls = pmDeg > 30 ? "stable" : pmDeg > 0 ? "edge" : "unstable";
+    $("why").className = "why " + cls;
+    $("verdict").className = "verdict " + cls;
+    $("verdict").innerHTML = cls === "stable" ? "Stable<small>The lag eats some margin, but plenty is left.</small>"
+      : cls === "edge" ? "Stable, but nervous<small>Little margin left: every correction overshoots, and it takes a while to calm down.</small>"
+      : "Unstable<small>The lag has eaten the whole margin: every correction makes it worse.</small>";
+    $("roadTag").textContent = mode === "drive" ? "you drive · τ = " + focusTau.toFixed(2) + " s" : "τ = " + focusTau.toFixed(2) + " s";
+    $("tauOut").textContent = focusTau.toFixed(2) + " s";
+    if (document.activeElement !== $("tauIn")) $("tauIn").value = focusTau;
+    Array.prototype.forEach.call(document.querySelectorAll("button.tau"), function (b) {
+      b.setAttribute("aria-pressed", String(Math.abs(+b.dataset.tau - focusTau) < 1e-9));
+    });
+    $("btnDrive").setAttribute("aria-pressed", String(mode === "drive"));
+    $("pads").classList.toggle("on", mode === "drive");
+    $("legend").style.visibility = mode === "drive" ? "hidden" : "visible";
+    var done = mode === "drive" ? drive.crash !== null : (focus.t >= T_END - 1e-9 || focus.crash !== null) && runs.every(function (r) { return r.t >= T_END - 1e-9 || r.crash !== null; });
+    $("btnGo").innerHTML = (playing ? "Pause" : done ? "Again" : (mode === "drive" ? drive.t : focus.t) > 0 ? "Resume" : mode === "drive" ? "Drive" : "Race") + "<kbd>SPACE</kbd>";
+  }
+
+  function sayFor() {
+    if (mode === "drive") return;
+    var r = runs[3];
+    var key = r.crash !== null ? "crash" : focus.t > 1.5 ? "mid" : focus.t > 0 ? "start" : null;
+    if (key && key !== region) {
+      region = key;
+      $("say").innerHTML = {
+        start: "Everyone steers back towards the lane… <span class='dim'>but each player only sees where the car was τ seconds ago.</span>",
+        mid: "No delay: straight back. 0.25 s: one small dip. 0.40 s: it swings — <span class='dim'>and calms down slowly.</span>",
+        crash: "0.60 s: every correction arrives too late and pushes the wrong way. <b style='color:var(--bad)'>Off the road.</b> <span class='dim'>Same player, same steering — only the lag changed.</span>"
+      }[key];
+    }
+  }
+
+  /* ---------------- controls ---------------- */
+
+  function setTau(t) {
+    focusTau = Math.max(0, Math.min(0.8, t));
+    if (mode === "drive") { drive = newDrive(); playing = false; }
+    else { focus = new Run(focusTau); var tt = runs[0].t; focus.step(tt); }   // catch the new player up with the others
+    paint();
+  }
+
+  $("btnGo").addEventListener("click", function () {
+    var done = mode === "drive" ? drive.crash !== null : runs.every(function (r) { return r.t >= T_END - 1e-9 || r.crash !== null; }) && (focus.t >= T_END - 1e-9 || focus.crash !== null);
+    if (done) reset();
+    playing = !playing; paint();
+  });
+  $("btnReset").addEventListener("click", reset);
+  Array.prototype.forEach.call(document.querySelectorAll("button.tau"), function (b) {
+    b.addEventListener("click", function () { setTau(+b.dataset.tau); });
+  });
+  $("tauIn").addEventListener("input", function () { setTau(+this.value); });
+  $("strips").addEventListener("click", function (e) {
+    if (mode === "drive") return;
+    var r = this.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * this.height;
+    var k = Math.floor((y - 8) / (118 + 16));
+    if (k >= 0 && k < 4) setTau(TAUS[k]);
+  });
+  $("btnDrive").addEventListener("click", function () {
+    mode = mode === "drive" ? "auto" : "drive";
+    keys.up = keys.down = false; playing = false;
+    if (mode === "drive") {
+      drive = newDrive();
+      $("say").innerHTML = "Your turn. Hold ▲/▼ (or the arrow keys) to follow the track. <span class='dim'>Your screen is " + focusTau.toFixed(2) + " s behind — the car <i>and</i> the road.</span>";
+    } else { region = null; reset(); $("say").innerHTML = "Back to the four players. Press space."; }
+    paint();
+  });
+
+  function pad(id, key) {
+    var b = $(id);
+    function on(e) { e.preventDefault(); keys[key] = true; b.classList.add("held"); if (mode === "drive" && !playing && drive.crash === null) { playing = true; paint(); } }
+    function off() { keys[key] = false; b.classList.remove("held"); }
+    b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
+  }
+  pad("padUp", "up"); pad("padDown", "down");
+
+  document.addEventListener("keydown", function (e) {
+    if (e.target.tagName === "INPUT" && e.key.indexOf("Arrow") === 0) return;
+    var k = e.key.toLowerCase();
+    if (k === " " || e.code === "Space") { e.preventDefault(); $("btnGo").click(); }
+    else if (k === "r") reset();
+    else if (k >= "1" && k <= "4") setTau(TAUS[+k - 1]);
+    else if (k === "d") $("btnDrive").click();
+    else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      if (mode !== "drive") return;
+      keys[e.key === "ArrowUp" ? "up" : "down"] = true;
+      $(e.key === "ArrowUp" ? "padUp" : "padDown").classList.add("held");
+      if (!playing && drive.crash === null) { playing = true; paint(); }
+    }
+    else if (k === "f") {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+    }
+  });
+  document.addEventListener("keyup", function (e) {
+    if (e.key === "ArrowUp") { keys.up = false; $("padUp").classList.remove("held"); }
+    if (e.key === "ArrowDown") { keys.down = false; $("padDown").classList.remove("held"); }
+  });
+
+  /* ---------------- the loop ---------------- */
+
+  var last = null, lastRAF = 0;
+  function advance(now) {
+    if (last === null) last = now;
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (playing) {
+      if (mode === "drive") { driveStep(dt); if (drive.crash !== null) { playing = false; $("say").innerHTML = "Off the road. <span class='dim'>The red line is where the car really was — you were steering a ghost " + drive.tau.toFixed(2) + " s old.</span>"; } }
+      else {
+        runs.forEach(function (r) { r.step(dt); }); focus.step(dt);
+        if (runs.every(function (r) { return r.t >= T_END - 1e-9 || r.crash !== null; }) && (focus.t >= T_END - 1e-9 || focus.crash !== null)) playing = false;
+        sayFor();
+      }
+      paint();
+    }
+    drawRoad(); drawStrips();
+  }
+  function tick(ts) { requestAnimationFrame(tick); lastRAF = performance.now(); advance(ts); }
+  requestAnimationFrame(tick);
+  setInterval(function () { var n = performance.now(); if (n - lastRAF > 300) advance(n); }, 60);
+  document.addEventListener("visibilitychange", function () { last = null; });
+
+  reset(); drawRoad(); drawStrips();
+})();
+</script>
+</body>
+</html>
