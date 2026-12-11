@@ -49,14 +49,14 @@ var LECTURES = [
   { n: 10, date: "18 Nov",  topic: "Polar plots, the Nyquist condition, stability margins", recap: "lecture-10.html" },
   { n: 11, date: "25 Nov",  topic: "Frequency-domain specifications, loop shaping, performance limitations", recap: "lecture-11.html" },
   { n: 12, date: "2 Dec",   topic: "Time delays, computer implementation of compensators", recap: "lecture-12.html" },
-  { n: 13, date: "9 Dec",   topic: "Nonlinearities, describing functions, limit cycles" },
+  { n: 13, date: "9 Dec",   topic: "Nonlinearities, describing functions, limit cycles", soon: true },
   { n: 14, date: "16 Dec",  topic: "Uncertainty and robustness, wrap-up" }
 ];
 
 document.getElementById("rows").innerHTML = LECTURES.map(function (l) {
   var body = '<span class="n">' + l.n + "</span>" +
              '<span><span class="t">' + l.topic + '</span><span class="d">' + l.date + "</span></span>" +
-             (l.recap ? '<span class="tag ready">Read ›</span>' : '<span class="tag soon">After the lecture</span>');
+             (l.recap ? '<span class="tag ready">Read ›</span>' : '<span class="tag soon">' + (l.soon ? "Coming soon" : "After the lecture") + "</span>");
   return l.recap
     ? '<a class="row done" href="' + l.recap + '">' + body + "</a>"
     : '<div class="row todo">' + body + "</div>";

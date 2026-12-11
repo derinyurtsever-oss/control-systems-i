@@ -89,7 +89,8 @@ window.ROOMS = [
             { week: 12, tiers: [
               { label: "Definitely do", tone: "must", items: ["1.1"] },
               { label: "If you have time", tone: "should", items: ["1.2", "1.3"] }
-            ] }
+            ] },
+            { week: 13, pending: true, tiers: [] }
           ]
         }
       },
@@ -98,20 +99,20 @@ window.ROOMS = [
         x: 83, y: 53.3,
         label: "This week's tool",
         panel: {
-          kicker: "Week 12 · Try it yourself",
-          title: "Racing with lag",
-          lead: "Page 5 of the sheet: an online racing game with lag. You steer by what you see, so you always steer the car where it was. Same player, same steering — only the connection changes.",
+          kicker: "Week 13 · Try it yourself",
+          title: "Limit cycles",
+          lead: "Last week's laggy car with an aggressive driver — and a steering wheel that stops. Two cars, two starts, one weave: see a limit cycle on the road, on the phase plane, and where L(jω) meets −1/N(A).",
           list: [
-            "No delay, 0.25 s, 0.40 s, 0.60 s: the four plots draw themselves",
-            "Up close: the ghost you see, and the input that arrives too late",
-            "Past 0.52 s the whole phase margin is gone",
-            "You drive: try to stay on the road with 0.6 s of lag"
+            "No limit: the aggressive driver crashes, whatever the start",
+            "The wheel stops: both cars settle into the same weave — a stable limit cycle",
+            "Dead zone: small starts calm down, big ones crash — an unstable limit cycle",
+            "Predicted by L(jω) = −1/N(A), checked against the simulation"
           ],
           links: [
-            { label: "Open the demo", href: "tools/lag-racing.html" },
-            { label: "Last week: one plant, three tools", href: "tools/loop-shaping.html" }
+            { label: "Open the demo", href: "tools/limit-cycle.html" },
+            { label: "Last week: racing with lag", href: "tools/lag-racing.html" }
           ],
-          note: "The controller is not at fault. The lag makes us unstable: φm = φm,0 − ωc·τ."
+          note: "A limit cycle is a closed loop in the phase plane: not stable, not unstable, stuck at one size."
         }
       },
       {
@@ -119,19 +120,18 @@ window.ROOMS = [
         x: 73.5, y: 44.9,
         label: "Today's exercise",
         panel: {
-          kicker: "Week 12 · Today",
-          title: "Time Delays, Nonlinear Systems",
-          lead: "After choosing C(s) we have to implement it — and real systems have delay.",
+          kicker: "Week 13 · Today",
+          title: "Non-linear Systems: Describing Functions and Limit Cycles",
+          lead: "Real steering wheels stop. Today: what non-linearities do to a feedback loop, and how to analyse them anyway.",
           list: [
-            "Recap: Nyquist, margins and the Bode obstacle course",
-            "Racing with lag: why a delay makes us unstable",
-            "The transfer function e^(−sτ): magnitude 1, phase −ωτ",
-            "φm = φm,0 − ωc·τ, and the Padé approximation",
-            "Recap on nonlinear systems and linearization"
+            "Recap: time delays, φm = φm,0 − ωc·τ, Padé",
+            "Saturation, switch, dead zone, quantizer, Schmitt trigger",
+            "Sector bounds k1·u ≤ NL(u) ≤ k2·u: the line and the circle criterion",
+            "Describing functions N(A), and limit cycles where L(jω) = −1/N(A)"
           ],
           links: [
-            { label: "Worksheet 12", href: "files/week-12-worksheet.pdf" },
-            { label: "Worksheet 11", href: "files/week-11-worksheet.pdf" }
+            { label: "Worksheet 13", href: "files/week-13-worksheet.pdf" },
+            { label: "Worksheet 12", href: "files/week-12-worksheet.pdf" }
           ],
           note: "Solutions go up straight after the session."
         }
@@ -186,7 +186,8 @@ window.ROOMS = [
           title: "Lecture recaps",
           lead: "A short AI-generated summary of each lecture, for catching up or revising. If something looks off, the slides are the reference.",
           links: [
-            { label: "This week's recap", href: "recaps/lecture-12.html" },
+            { label: "Lecture 13 recap · coming soon", href: "#" },
+            { label: "Last week's recap", href: "recaps/lecture-12.html" },
             { label: "All recaps", href: "recaps/" }
           ]
         }
